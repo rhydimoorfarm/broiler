@@ -53,7 +53,7 @@
   .medsheet-t td{border-bottom:1px solid #eee;padding:6px 8px;vertical-align:top}
   .medsheet-t td.k{width:46%;color:#555}
   .medsheet-t td.v{font-weight:600}
-  @media print{ body>*{display:none !important} #medBookOverlay{display:block !important;position:static;background:#fff} #medBookOverlay .mbook-inner{max-width:none;margin:0;box-shadow:none} .no-print{display:none !important} .mbook-table{font-size:10px} .medsheet{border:0;max-width:none} }
+  @media print{ body.print-meds>*:not(#medBookOverlay){display:none !important} body.print-meds #medBookOverlay,body.print-meds #medBookOverlay *{visibility:visible} body.print-meds #medBookOverlay{display:block !important;position:static;background:#fff} body.print-meds #medBookOverlay .mbook-inner{max-width:none;margin:0;box-shadow:none} .no-print{display:none !important} .mbook-table{font-size:10px} .medsheet{border:0;max-width:none} }
   select.house-pick{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);
     border-radius:10px;padding:8px 10px;font-size:14px;font-weight:600;max-width:150px}
   select.house-pick option{color:#000}
@@ -1033,6 +1033,7 @@ async function openMedBook(){
   catch(e){ const b=ov.querySelector('.mbook-body'); if(b) b.innerHTML='<p style="padding:16px;color:#c0392b">Could not load — check you are signed in and online.<br><small>'+escapeHtml(((e&&e.message)||'')+'')+'</small></p>'; return; }
   renderMedBook();
 }
+function printMedBook(){ document.body.classList.add('print-meds'); window.addEventListener('afterprint',()=>document.body.classList.remove('print-meds'),{once:true}); setTimeout(()=>window.print(),100); }
 function closeMedBook(){ const ov=document.getElementById('medBookOverlay'); if(ov) ov.style.display='none'; }
 async function fetchMedBookRows(){
   const sb=window.sb; if(!sb) throw new Error('Not signed in');
@@ -1068,7 +1069,7 @@ function renderMedBook(){
     '<div class="mbook-filters no-print">Farm <select id="mb_farm" onchange="renderMedBookTable()"><option value="">All</option>'+farmsList.map(f=>'<option>'+escapeHtml(f)+'</option>').join('')+'</select> '+
       'Type <select id="mb_type" onchange="renderMedBookTable()"><option value="">All</option>'+typesList.map(t=>'<option>'+escapeHtml(t)+'</option>').join('')+'</select> '+
       '<input id="mb_search" oninput="renderMedBookTable()" placeholder="search crop / house / product / date"> '+
-      '<button class="btn sec" onclick="medBookCSV()">⬇️ CSV</button> <button class="btn sec" onclick="window.print()">🖨️ Print</button></div>'+
+      '<button class="btn sec" onclick="medBookCSV()">⬇️ CSV</button> <button class="btn sec" onclick="printMedBook()">🖨️ Print</button></div>'+
     '<div class="mbook-body" id="mb_body"></div></div>';
   renderMedBookTable();
 }
@@ -1106,7 +1107,7 @@ function openMedSheet(i){ const r=_medBookView[i]; const body=document.getElemen
   if(bs.length){ bhtml='<div style="margin-top:14px;font-weight:600;font-size:13px">Batches supplied</div>'+
     '<table class="medsheet-t"><tr><td class="k">Batch number</td><td class="k">Pack size</td><td class="k">Qty supplied</td><td class="k">Expiry</td><td class="k">Qty used</td></tr>'+
     bs.map(b=>'<tr><td class="v">'+esc(b.batch||'—')+'</td><td>'+esc(b.packsize||'—')+'</td><td>'+esc(b.qty||'—')+'</td><td>'+esc(b.expiry||'—')+'</td><td>'+esc(b.used||'—')+'</td></tr>').join('')+'</table>'; }
-  body.innerHTML='<div class="no-print" style="margin:4px 0 12px"><button class="btn sec" onclick="renderMedBookTable()">← back to list</button> <button class="btn sec" onclick="window.print()">🖨️ Print this sheet</button></div>'+
+  body.innerHTML='<div class="no-print" style="margin:4px 0 12px"><button class="btn sec" onclick="renderMedBookTable()">← back to list</button> <button class="btn sec" onclick="printMedBook()">🖨️ Print this sheet</button></div>'+
     '<div class="medsheet"><h3>Veterinary medicine record</h3>'+
     '<div class="medsheet-sub">'+esc(r.product||'—')+' · '+esc(r.farm||'')+' · crop '+esc(r.crop||'')+'</div>'+
     '<table class="medsheet-t">'+F.map(f=>'<tr><td class="k">'+esc(f[0])+'</td><td class="v">'+esc(String(f[1]==null||f[1]===''?'—':f[1]))+'</td></tr>').join('')+'</table>'+bhtml+
