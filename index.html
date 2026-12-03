@@ -359,16 +359,32 @@
         <!-- CHECKS -->
         <div class="card">
           <h2><span class="em">✅</span> Checks &amp; alarms</h2>
-          <p class="section-note">Tick what was done today. Generator test, fire extinguisher and foot dip are normally weekly — tick on the day you do them.</p>
+          <p class="section-note">Tick what was done today. Generator test and fire extinguisher are weekly. Foot dips (farm entrance and every house) are changed Monday, Wednesday and Friday. Tick on the day you do them.</p>
           <div class="checks">
             <label class="chk"><input type="checkbox" id="f_alarm">Daily alarm check</label>
             <label class="chk"><input type="checkbox" id="f_dialout">Alarm dial-out (weekly)</label>
             <label class="chk"><input type="checkbox" id="f_generator">Generator test (weekly)</label>
             <label class="chk"><input type="checkbox" id="f_fireext">Fire extinguisher (weekly)</label>
-            <label class="chk"><input type="checkbox" id="f_footdip">Foot dip changed (weekly)</label>
+            <label class="chk"><input type="checkbox" id="f_footdip">Foot dips changed (Mon, Wed, Fri)<span id="footdipDue" style="display:none;margin-left:auto;background:#f5a623;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:9px">DUE TODAY</span></label>
           </div>
           <div class="fld" style="margin-top:12px"><label>Notes / actions taken (incl. vaccination)</label>
             <textarea id="f_notes" rows="2" placeholder="Vet visit, equipment, observations…"></textarea></div>
+          <label class="chk" style="margin-top:10px"><input type="checkbox" id="f_event" onchange="toggleEventBox()">⚠️ Non-routine event (power cut, water failure, breakdown, fire, flood, sudden deaths…)</label>
+          <div id="eventBox" style="display:none;margin-top:8px;padding:10px;border:1.5px solid #f3c0b8;border-radius:11px;background:#fffaf8">
+            <div class="fld"><label>What happened</label>
+              <select class="fldsel" id="f_evtype"><option value="">Choose…</option><option>Power cut</option><option>Water supply failure</option><option>Feed system breakdown</option><option>Ventilation breakdown</option><option>Fire</option><option>Flood</option><option>Storm damage</option><option>Break-in or security</option><option>Sudden deaths</option><option>Disease concern</option><option>Other</option></select></div>
+            <div class="fld"><label>Details (time, how long, what was affected)</label><input type="text" id="f_evdetail" placeholder="e.g. power off 02:10 to 03:40, generator started"></div>
+            <div class="fld"><label>What was done about it</label><textarea id="f_evaction" rows="2" placeholder="Action taken, repairs, follow up"></textarea></div>
+            <label>Who was told</label>
+            <div class="checks">
+              <label class="chk"><input type="checkbox" id="f_evt_avara">Avara</label>
+              <label class="chk"><input type="checkbox" id="f_evt_vet">Vet</label>
+              <label class="chk"><input type="checkbox" id="f_evt_ea" onchange="toggleEventBox()">Environment Agency</label>
+              <label class="chk"><input type="checkbox" id="f_evt_apha">APHA</label>
+            </div>
+            <div class="fld" style="margin-top:8px"><label>When they were told (date and time)</label><input type="text" id="f_evwhen" placeholder="e.g. Avara 3 Dec 09:30, vet 3 Dec 11:00"></div>
+            <div class="alert amber show" id="eaRemind">⏱ <b>Environment Agency:</b> if this could cause pollution, or is a fire, flood or breach of the permit, the EA must be told <b>within 24 hours</b>. Incident hotline 0800 80 70 60.</div>
+          </div>
         </div>
 
         <button class="btn primary" onclick="saveEntry()">💾 Save day's readings</button>
@@ -472,6 +488,11 @@
         <div id="notesLog"></div>
       </div>
       <div class="card" style="padding:12px 14px">
+        <h2 style="margin-bottom:4px"><span class="em">⚠️</span> Non-routine events log</h2>
+        <p class="section-note">Every day ticked as a non-routine event, for the whole site, across all crops, newest first. Print it or download it for the audit pack (Avara Doc12 and HW2).</p>
+        <button class="btn sec" onclick="openEventsLog()">⚠️ Open events log, all crops</button>
+      </div>
+      <div class="card" style="padding:12px 14px">
         <h2 style="margin-bottom:4px"><span class="em">👤</span> By operator</h2>
         <p class="section-note">Who actually picked up the dead birds and culls, over a chosen period — across one house or the whole group.</p>
         <div style="display:flex;gap:8px">
@@ -504,6 +525,7 @@
         <button class="btn ghost" onclick="exportWalksCSV()" style="margin-top:10px">⬇️ Inspection walks log (CSV)</button>
         <button class="btn med" onclick="exportMedsCSV()" style="margin-top:10px">⬇️ Medicines log (CSV)</button>
         <button class="btn ghost" onclick="go('sheet')" style="margin-top:10px">👁️ View / enlarge / print broiler chart</button>
+        <button class="btn ghost" onclick="openEventsLog()" style="margin-top:10px">⚠️ Non-routine events log (print / CSV)</button>
         <hr class="soft">
         <button class="btn sec" onclick="backupJSON()">💾 Back up everything (.json)</button>
         <button class="btn sec" onclick="document.getElementById('restoreFile').click()" style="margin-top:10px">📂 Restore / merge from backup</button>
@@ -634,7 +656,7 @@
 <div id="printArea"></div>
 
 <script>
-window.APP_VERSION='v7 · 26 Oct';   // bump on every change; header, badge and the update check all read this
+window.APP_VERSION='v11 · 3 Dec';   // bump on every change; header, badge and the update check all read this
   // Update check (v5). When a newer version has been published, show a bar to reload onto it.
   try{ var _updChk=function(){
       fetch(location.pathname.replace(/[^\/]*$/,'')+'index.html?vc='+Date.now(),{cache:'no-store'})
@@ -762,7 +784,12 @@ function loadEntryForDate(date){
   setv('f_mtime', e?(e.mtime||''):nowTime());
   litterVal=e?e.litter:null; document.querySelectorAll('#litterPick button').forEach(b=>b.classList.toggle('on',e&&+b.dataset.v===e.litter));
   ['alarm','dialout','generator','fireext','footdip'].forEach(k=>{ const el=document.getElementById('f_'+k); if(el)el.checked=!!(e&&e[k]); });
+  { const ev=!!(e&&e.event); const t=(e&&e.evtold)||''; document.getElementById('f_event').checked=ev;
+    setv('f_evtype',ev?(e.evtype||''):''); setv('f_evdetail',ev?(e.evdetail||''):''); setv('f_evaction',ev?(e.evaction||''):''); setv('f_evwhen',ev?(e.evwhen||''):'');
+    [['avara','Avara'],['vet','Vet'],['ea','Environment Agency'],['apha','APHA']].forEach(([k,l])=>{ document.getElementById('f_evt_'+k).checked=ev&&t.split(', ').includes(l); });
+    toggleEventBox(); }
   document.querySelectorAll('.chk').forEach(l=>{const i=l.querySelector('input'); if(i)l.classList.toggle('on',i.checked);});
+  { const fd=document.getElementById('footdipDue'); if(fd){ const wd=new Date(date+'T12:00:00').getDay(); fd.style.display=(wd===1||wd===3||wd===5)?'inline-block':'none'; } }
   setv('w_time',nowTime());
   if(DB.lastOp){ if(['Andrew','Lawson','Jack'].includes(DB.lastOp)){ setv('w_opSel',DB.lastOp); } else { setv('w_opSel','Other'); setv('w_opOther',DB.lastOp); } }
   opSync();
@@ -861,11 +888,21 @@ function saveEntry(){
     litter:litterVal,littercmt:val('f_littercmt'),
     alarm:ck('f_alarm'),dialout:ck('f_dialout'),generator:ck('f_generator'),fireext:ck('f_fireext'),footdip:ck('f_footdip'),
     notes:val('f_notes')};
+  { const prev=arr.find(x=>x.date===date); const ev=ck('f_event');
+    if(ev||(prev&&prev.event!==undefined)){
+      e.event=ev;
+      if(ev){ e.evtype=val('f_evtype'); e.evdetail=val('f_evdetail'); e.evaction=val('f_evaction'); e.evwhen=val('f_evwhen');
+        e.evtold=[['avara','Avara'],['vet','Vet'],['ea','Environment Agency'],['apha','APHA']].filter(([k])=>ck('f_evt_'+k)).map(([,l])=>l).join(', ');
+        if(!e.evtype){ toast('Choose what happened for the non-routine event'); return; }
+        if(!e.evaction.trim()){ toast('Say what was done about the event'); return; }
+      } else { e.evtype=''; e.evdetail=''; e.evaction=''; e.evtold=''; e.evwhen=''; }
+    } }
   const rf=[]; const rchk=(v,lo,hi,lbl,u)=>{ if(v!=null&&(v<lo||v>hi)) rf.push(lbl+': '+v+(u||'')); };
   rchk(e.tmax,8,45,'Temp max','°C'); rchk(e.tmin,5,45,'Temp min','°C');
   rchk(e.hmax,10,100,'Humidity max','%'); rchk(e.hmin,5,100,'Humidity min','%');
   rchk(e.co2,0,8000,'CO₂','ppm'); rchk(e.nh3,0,50,'Ammonia','ppm');
   if(e.tmax!=null&&e.tmin!=null&&e.tmin>e.tmax) rf.push('Temp min is higher than temp max');
+  if(e.hmax!=null&&e.hmin!=null&&e.hmin>e.hmax) rf.push('Humidity min is higher than humidity max. Have they been swapped?');
   if(rf.length && !confirm('These figures look outside the usual range — please double-check:\n\n• '+rf.join('\n• ')+'\n\nSave anyway?')) return;
   if(e.thin>0){
     const others=(DB.days[DB.current]||[]).filter(x=>x.date!==date && x.thin>0);
@@ -1033,6 +1070,72 @@ async function openMedBook(){
   catch(e){ const b=ov.querySelector('.mbook-body'); if(b) b.innerHTML='<p style="padding:16px;color:#c0392b">Could not load — check you are signed in and online.<br><small>'+escapeHtml(((e&&e.message)||'')+'')+'</small></p>'; return; }
   renderMedBook();
 }
+function toggleEventBox(){ const on=document.getElementById('f_event').checked; document.getElementById('eventBox').style.display=on?'block':'none';
+  document.querySelectorAll('#eventBox .chk, #f_event').forEach(x=>{ const l=x.closest?x.closest('.chk'):null; if(l){ const i=l.querySelector('input'); if(i) l.classList.toggle('on',i.checked);} }); }
+/* ---------------- Non-routine events log (Avara Doc12 / HW2), 3 Dec 2026 ---------------- */
+let _evRows=[], _evFrom='';
+async function openEventsLog(){
+  let ov=document.getElementById('medBookOverlay');
+  if(!ov){ ov=document.createElement('div'); ov.id='medBookOverlay'; ov.className='mbook'; document.body.appendChild(ov); }
+  ov.style.display='block';
+  ov.innerHTML='<div class="mbook-inner"><div class="mbook-head"><b>⚠️ Non-routine events log</b> <span class="mbook-sub">loading…</span><button class="mbook-x" onclick="closeMedBook()">✕</button></div><div class="mbook-body"><p class="muted-sm" style="padding:16px">Loading events across all crops…</p></div></div>';
+  try{ await fetchEventRows(); }
+  catch(e){ const b=ov.querySelector('.mbook-body'); if(b) b.innerHTML='<p style="padding:16px;color:#c0392b">Could not load. Check you are signed in and online.<br><small>'+escapeHtml(((e&&e.message)||'')+'')+'</small></p>'; return; }
+  renderEventsLog();
+}
+async function fetchEventRows(){
+  const sb=window.sb; const rows=[]; let from='';
+  if(!sb){ // not signed in: current crop on this phone only
+    (DB.houses||[]).forEach(h=>{ if(h.placed&&(!from||h.placed<from)) from=h.placed;
+      (DB.days[h.id]||[]).filter(d=>d.event).forEach(d=>rows.push({farm:(DB.farm&&DB.farm.name)||'',crop:h.cycle||'',house:h.name||'',date:d.date,type:d.evtype||'',detail:d.evdetail||'',action:d.evaction||'',told:d.evtold||'',when:d.evwhen||''})); });
+  } else {
+    const {data:farms,error:fe}=await sb.from('farms').select('id,name').eq('deleted',false); if(fe) throw fe;
+    const fname={}; (farms||[]).forEach(f=>fname[f.id]=f.name||f.id); const fids=(farms||[]).map(f=>f.id);
+    const {data:houses,error:he}=fids.length?await sb.from('houses').select('id,name,farm_id').in('farm_id',fids).eq('deleted',false):{data:[]}; if(he) throw he;
+    const hById={}; (houses||[]).forEach(h=>hById[h.id]=h); const hids=(houses||[]).map(h=>h.id);
+    const {data:pls,error:pe}=hids.length?await sb.from('placements').select('id,house_id,cycle,placed_date').in('house_id',hids).eq('deleted',false):{data:[]}; if(pe) throw pe;
+    const pById={}; (pls||[]).forEach(p=>pById[p.id]=p); const pids=(pls||[]).map(p=>p.id);
+    const firstByFarm={}; (pls||[]).forEach(p=>{ const h=hById[p.house_id]||{}; const f=fname[h.farm_id]||''; if(p.placed_date&&(!firstByFarm[f]||p.placed_date<firstByFarm[f])) firstByFarm[f]=p.placed_date; });
+    window._evFirstByFarm=firstByFarm;
+    if(pids.length){
+      const {data:ds,error:de}=await sb.from('daily_records').select('placement_id,rec_date,event,event_type,event_detail,event_action,event_told,event_told_when').in('placement_id',pids).eq('event',true).eq('deleted',false);
+      if(de){ if(/event/.test((de.message||'')+'')) throw new Error('The events columns are not in the database yet. Run the events SQL in Supabase first.'); throw de; }
+      (ds||[]).forEach(d=>{ const p=pById[d.placement_id]||{}; const h=hById[p.house_id]||{};
+        rows.push({farm:fname[h.farm_id]||'',crop:p.cycle||'',house:h.name||'',date:d.rec_date||'',type:d.event_type||'',detail:d.event_detail||'',action:d.event_action||'',told:d.event_told||'',when:d.event_told_when||''}); });
+    }
+  }
+  if(!sb){ window._evFirstByFarm={}; window._evFirstByFarm[(DB.farm&&DB.farm.name)||'']=from; }
+  rows.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(a.house<b.house?-1:1));
+  _evRows=rows;
+}
+function renderEventsLog(){
+  const ov=document.getElementById('medBookOverlay'); if(!ov) return;
+  const farms=[...new Set(Object.keys(window._evFirstByFarm||{}).concat(_evRows.map(r=>r.farm)).filter(Boolean))].sort();
+  const cur=(DB.farm&&DB.farm.name)||''; const def=farms.includes(cur)?cur:(farms[0]||'');
+  ov.innerHTML='<div class="mbook-inner">'+
+    '<div class="mbook-head"><b>⚠️ Non-routine events log</b> <span class="mbook-sub" id="ev_sub"></span><button class="mbook-x no-print" onclick="closeMedBook()">✕</button></div>'+
+    '<div class="mbook-filters no-print">Site <select id="ev_farm" onchange="renderEventsTable()">'+farms.map(f=>'<option'+(f===def?' selected':'')+'>'+escapeHtml(f)+'</option>').join('')+'</select> '+
+      '<button class="btn sec" onclick="eventsCSV()">⬇️ CSV</button> <button class="btn sec" onclick="printMedBook()">🖨️ Print</button></div>'+
+    '<div class="mbook-body" id="ev_body"></div></div>';
+  renderEventsTable();
+}
+function filteredEvents(){ const f=val('ev_farm'); return _evRows.filter(r=>!f||r.farm===f); }
+function renderEventsTable(){
+  const f=val('ev_farm'); const rows=filteredEvents(); const first=(window._evFirstByFarm||{})[f]||'';
+  const sub=document.getElementById('ev_sub'); if(sub) sub.textContent=rows.length+' event'+(rows.length===1?'':'s')+', all crops, newest first';
+  const head='<p style="margin:6px 0 10px;font-size:13px"><b>'+escapeHtml(f||'Site')+'</b>. Log of non-routine events (power or water failure, breakdowns, emergencies and anything out of the ordinary), kept with the crop records. Avara grower standards Doc12 and HW2.<br>Covers '+(first?'crops placed from '+escapeHtml(first):'all crops in the app')+' to '+today()+'. Printed '+today()+'.</p>';
+  const body=document.getElementById('ev_body'); if(!body) return;
+  if(!rows.length){ body.innerHTML=head+'<p style="padding:14px;border:1px dashed #bbb;border-radius:8px;font-weight:600">No non-routine events recorded for this site in this period.</p>'; return; }
+  body.innerHTML=head+'<table class="mbook-table"><thead><tr><th>Date</th><th>Crop</th><th>House</th><th>What happened</th><th>Details</th><th>Action taken</th><th>Who was told</th><th>When told</th></tr></thead><tbody>'+
+    rows.map(r=>'<tr><td>'+escapeHtml(r.date)+'</td><td>'+escapeHtml(r.crop)+'</td><td>'+escapeHtml(r.house)+'</td><td>'+escapeHtml(r.type)+'</td><td style="white-space:normal">'+escapeHtml(r.detail)+'</td><td style="white-space:normal">'+escapeHtml(r.action)+'</td><td>'+escapeHtml(r.told)+'</td><td>'+escapeHtml(r.when)+'</td></tr>').join('')+'</tbody></table>';
+}
+function eventsCSV(){
+  const f=val('ev_farm'); const rows=filteredEvents();
+  const lines=[['Site','Date','Crop','House','What happened','Details','Action taken','Who was told','When told'].join(',')];
+  rows.forEach(r=>lines.push([r.farm,r.date,r.crop,r.house,r.type,r.detail,r.action,r.told,r.when].map(csvEsc).join(',')));
+  if(!rows.length) lines.push(csvEsc(f)+',,,,No non-routine events recorded for this site,,,,');
+  download('non-routine-events-'+(f||'site').replace(/[^A-Za-z0-9]+/g,'-')+'-'+today()+'.csv',lines.join('\n'),'text/csv'); toast('✓ Events log downloaded');
+}
 function printMedBook(){ document.body.classList.add('print-meds'); window.addEventListener('afterprint',()=>document.body.classList.remove('print-meds'),{once:true}); setTimeout(()=>window.print(),100); }
 function closeMedBook(){ const ov=document.getElementById('medBookOverlay'); if(ov) ov.style.display='none'; }
 async function fetchMedBookRows(){
@@ -1147,7 +1250,8 @@ function renderRecords(){
 }
 function notesItems(){ const h=curHouse(); if(!h)return [];
   const items=[];
-  days().forEach(e=>{ if(e.notes && !/^Projected/.test(e.notes)) items.push({date:e.date,src:'Day note',txt:e.notes});
+  days().forEach(e=>{ if(e.event) items.push({date:e.date,src:'NON-ROUTINE EVENT'+(e.evtold?' · told: '+e.evtold:''),txt:'⚠️ '+(e.evtype||'Event')+(e.evdetail?': '+e.evdetail:'')+(e.evaction?' · Action: '+e.evaction:'')});
+    if(e.notes && !/^Projected/.test(e.notes)) items.push({date:e.date,src:'Day note',txt:e.notes});
     if(e.littercmt) items.push({date:e.date,src:'Litter',txt:e.littercmt}); });
   walks().forEach(w=>{ if(w.note && !/^Projected/.test(w.note)) items.push({date:w.date,src:'Walk · '+(w.op||'—')+(w.time?' '+w.time:''),txt:w.note}); });
   return items.sort((a,b)=>a.date<b.date?-1:1); }
@@ -1373,6 +1477,8 @@ function saveHouse(){ if(!requireAdmin('Only admin can save house setup'))return
     predeliv:ck('h_predeliv'),startmeter:num('h_startmeter'),calT:ck('h_calT'),calH:ck('h_calH'),calW:ck('h_calW'),luxok:ck('h_luxok'),
     ph2:num('h_ph2'),ph1:num('h_ph1'),ph0:num('h_ph0'),lux:num('h_lux'),enrichbales:num('h_enrichbales'),
     dnno:val('h_dnno'),dndate:val('h_dndate'),dnhatch:val('h_dnhatch'),dnvacc:val('h_dnvacc'),dntimes:val('h_dntimes')};
+  { const hot=[['2 days before',data.ph2],['1 day before',data.ph1],['placement',data.ph0]].filter(([,v])=>v!=null&&v>40);
+    if(hot.length && !confirm('Pre-heat temperature looks too high, are you sure?\n\n• '+hot.map(([l,v])=>l+': '+v+'°C').join('\n• ')+'\n\nSave anyway?')) return; }
   readBatchRows(); const bts=BATCHES.filter(b=>(b.flock&&b.flock.length)||b.birds); data.batches=bts;
   const btot=bts.reduce((s,b)=>s+(b.birds||0),0);
   if(bts.length){ const fc=bts.map(b=>b.flock).filter(Boolean).join(' + '); if(fc)data.flockcode=fc; const a0=bts.find(b=>b.age!=null); if(a0)data.flockage=a0.age; }
@@ -1488,7 +1594,7 @@ function buildAvaraChart(){ const h=curHouse(); if(!h)return null;
   /* ---- weekly check & sample box (own frequencies) ---- */
   const maxWk=Math.max(1,...dates.map(wkNoOf));
   const tkc=(arr,req)=>{ arr=arr||[]; req=req||1; const ok=arr.length>=req; const dl=arr.filter(d=>d!=null).map(d=>'d'+d).join(', '); const txt=arr.length?((ok?'✓ ':(arr.length+'/'+req+' '))+dl):'—'; return `<td style="text-align:left;${ok?'':'background:#ffe0e0;font-weight:700'}">${txt}</td>`; };
-  let wkBox=''; for(let i=1;i<=maxWk;i++){ const c=wkChk[i]||{}; wkBox+=`<tr><td>${i}</td>${tkc(c.fire,1)}${tkc(c.gen,1)}${tkc(c.foot,2)}${tkc(c.dial,1)}</tr>`; }
+  let wkBox=''; for(let i=1;i<=maxWk;i++){ const c=wkChk[i]||{}; wkBox+=`<tr><td>${i}</td>${tkc(c.fire,1)}${tkc(c.gen,1)}${tkc(c.foot,3)}${tkc(c.dial,1)}</tr>`; }
   /* ---- litter score box (weekly: days 7/14/21/28/35) ---- */
   let litBox=''; [7,14,21,28,35].forEach(d=>{ const dt=h.placed?addDays(h.placed,d):null; const e=dt?dset.find(x=>x.date===dt):null; litBox+=`<tr><td>${d}</td><td>${e&&e.litter!=null?e.litter:''}</td><td style="text-align:left">${e&&e.littercmt?esc(e.littercmt):''}</td></tr>`; });
   /* ---- medicines ---- */
@@ -1525,7 +1631,7 @@ function buildAvaraChart(){ const h=curHouse(); if(!h)return null;
     <div style="font-size:8px;margin:2px 0 6px">Walks shown on the right of each day row (Avara layout): up to 3 inspections — time + initials. Day cell tinted where below the required number (3×/day to day 7, then 2×/day).</div>
     <div style="display:flex;gap:12px;margin-top:6px;align-items:flex-start">
       <div style="flex:1"><h3 style="margin:4px 0">Check &amp; sample requirements</h3>
-        <table><thead><tr><th>Week</th><th>Fire ext<br>(weekly)</th><th>Generator<br>(7-daily)</th><th>Foot dip<br>(twice wk)</th><th>Dial-out<br>(weekly)</th></tr></thead><tbody>${wkBox}</tbody></table></div>
+        <table><thead><tr><th>Week</th><th>Fire ext<br>(weekly)</th><th>Generator<br>(7-daily)</th><th>Foot dip<br>(Mon Wed Fri)</th><th>Dial-out<br>(weekly)</th></tr></thead><tbody>${wkBox}</tbody></table></div>
       <div style="width:42%"><h3 style="margin:4px 0">Litter score (1 dry – 4 wet)</h3>
         <table><thead><tr><th>Day</th><th>Score</th><th style="text-align:left">Comments</th></tr></thead><tbody>${litBox}</tbody></table></div>
     </div>
@@ -1668,7 +1774,8 @@ function init(){ load();
         windows:d.windows||'', thin:cnum(d.thin), thintype:d.thin_type||'',
         litter:(d.litter!=null?Number(d.litter):null), littercmt:d.litter_cmt||'',
         alarm:!!d.alarm, dialout:!!d.dialout, generator:!!d.generator,
-        fireext:!!d.fireext, footdip:!!d.footdip, notes:d.notes||'' }); }
+        fireext:!!d.fireext, footdip:!!d.footdip, notes:d.notes||'',
+        ...(d.event!=null?{event:!!d.event, evtype:d.event_type||'', evdetail:d.event_detail||'', evaction:d.event_action||'', evtold:d.event_told||'', evwhen:d.event_told_when||''}:{}) }); }
 
     for(const w of walkRows){ const hid=houseOfPlacement[w.placement_id]; if(!newDB.walks[hid]) continue;
       newDB.walks[hid].push({ id:w.id, date:w.walk_date, time:w.walk_time||'', op:w.op||'',
@@ -1780,7 +1887,9 @@ function init(){ load();
           tmax:nOrNull(d.tmax), tmin:nOrNull(d.tmin), hmax:nOrNull(d.hmax), hmin:nOrNull(d.hmin),
           co2:nOrNull(d.co2), nh3:nOrNull(d.nh3), dark:nOrNull(d.dark), windows:d.windows||null,
           thin:nOrNull(d.thin), thin_type:d.thintype||null, litter:nOrNull(d.litter), litter_cmt:d.littercmt||null,
-          alarm:!!d.alarm, dialout:!!d.dialout, generator:!!d.generator, fireext:!!d.fireext, footdip:!!d.footdip, notes:d.notes||null, deleted:false }}; });
+          alarm:!!d.alarm, dialout:!!d.dialout, generator:!!d.generator, fireext:!!d.fireext, footdip:!!d.footdip, notes:d.notes||null,
+          ...(d.event!==undefined?{event:!!d.event, event_type:d.evtype||null, event_detail:d.evdetail||null, event_action:d.evaction||null, event_told:d.evtold||null, event_told_when:d.evwhen||null}:{}),
+          deleted:false }}; });
       (DB.walks[h.id]||[]).forEach(w=>{
         out['walks:'+w.id]={table:'walks', row:{ id:w.id, placement_id:pid, walk_date:w.date, walk_time:w.time||null, op:w.op||null,
           dead:nOrNull(w.dead)||0, leg:nOrNull(w.leg)||0, small:nOrNull(w.small)||0, disease:nOrNull(w.disease)||0,
